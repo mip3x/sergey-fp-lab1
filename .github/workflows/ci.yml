@@ -20,13 +20,17 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Format
-        uses: haskell-actions/run-ormolu@v21
-        with:
-          version: ${{ env.ORMOLU }}
-          pattern: |
-            src/**/*.hs
-            app/**/*.hs
-            test/**/*.hs
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://github.com/tweag/ormolu/releases/download/${ORMOLU}/ormolu-x86_64-linux.zip" \
+            --output "$RUNNER_TEMP/ormolu.zip"
+          unzip -o "$RUNNER_TEMP/ormolu.zip" -d "$RUNNER_TEMP/ormolu-bin"
+          chmod +x "$RUNNER_TEMP/ormolu-bin/ormolu"
+          "$RUNNER_TEMP/ormolu-bin/ormolu" --version
+          mapfile -d '' files < <(find src app test -type f -name '*.hs' -print0)
+          "$RUNNER_TEMP/ormolu-bin/ormolu" --check-idempotence --mode check "${files[@]}"
 
       - name: Lint
         run: |
