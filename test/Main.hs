@@ -22,7 +22,7 @@ problem3 =
           testCase "example from the statement" (solve 13195 @?= 29),
           testProperty "largest prime divisor by definition" (matchesSpec solve)
         ]
-    | (name, solve) <- Euler3.solutions
+      | (name, solve) <- Euler3.solutions
     ]
 
 matchesSpec :: (Integer -> Integer) -> Property
@@ -40,7 +40,7 @@ problem18 =
           testCase "example from the statement" (solve [[3], [7, 4], [2, 4, 6], [8, 5, 9, 3]] @?= 23),
           testProperty "best of all paths" (bestPath solve)
         ]
-    | (name, solve) <- Euler18.solutions
+      | (name, solve) <- Euler18.solutions
     ]
 
 bestPath :: ([[Int]] -> Int) -> Property
