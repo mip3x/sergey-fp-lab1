@@ -1,33 +1,69 @@
 name: ci
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GHC: "9.6.7"
+  HLINT: "3.8"
+  ORMOLU: "0.9.0.0"
 
 jobs:
   haskell:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: haskell-actions/setup@v2
+      - uses: actions/checkout@v7
+
+      - name: Format
+        uses: haskell-actions/run-ormolu@v21
         with:
-          ghc-version: "9.6"
-      - run: |
-          mkdir -p build
-          ghc -Wall -outputdir build -o build/main Main.hs
-          ghc -Wall -outputdir build -o build/test Test.hs
-          build/test
-          build/main | tee out.txt
-          test "$(cat out.txt)" = "$(printf '[6857,6857,6857,6857,6857,6857]\n[1074,1074,1074,1074,1074,1074]')"
+          version: ${{ env.ORMOLU }}
+          pattern: |
+            src/**/*.hs
+            app/**/*.hs
+            test/**/*.hs
+
+      - name: Lint
+        run: |
+          curl -sSL "https://github.com/ndmitchell/hlint/releases/download/v$HLINT/hlint-$HLINT-x86_64-linux.tar.gz" | tar -xz
+          "hlint-$HLINT/hlint" src app test
+
+      - uses: haskell-actions/setup@v2
+        id: setup
+        with:
+          ghc-version: ${{ env.GHC }}
+          cabal-version: "3.12.1.0"
+
+      - name: Configure
+        run: |
+          cabal update
+          cabal configure --enable-tests --ghc-options=-Werror
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-${{ runner.os }}-${{ env.GHC }}-${{ hashFiles('lab1.cabal') }}
+          restore-keys: cabal-${{ runner.os }}-${{ env.GHC }}-
+
+      - run: cabal build all
+      - run: cabal test all --test-show-details=direct
+      - run: cabal run lab1
 
   java:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
       - working-directory: java
         run: |
-          javac -d build *.java
+          javac -Xlint:all -Werror -d build *.java
           test "$(java -cp build Problem3)" = 6857
           test "$(java -cp build Problem18)" = 1074
